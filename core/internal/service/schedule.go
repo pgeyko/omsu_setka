@@ -71,9 +71,10 @@ func (b *circuitBreaker) failure() {
 }
 
 type ScheduleResult struct {
-	Data     []byte
-	CachedAt time.Time
-	Source   string
+	Data         []byte
+	CachedAt     time.Time
+	Source       string
+	UpstreamDown bool
 }
 
 type ScheduleService struct {
@@ -129,7 +130,12 @@ func (s *ScheduleService) GetSchedule(ctx context.Context, entityType string, en
 			cachedAt = meta.FetchedAt
 		}
 		s.refreshInBackground(key, entityType, entityID)
-		return &ScheduleResult{Data: data, CachedAt: cachedAt, Source: SourceStale}, nil
+		return &ScheduleResult{
+			Data:         data,
+			CachedAt:     cachedAt,
+			Source:       SourceStale,
+			UpstreamDown: !s.upstreamHealthy(),
+		}, nil
 	}
 
 	if !s.upstreamAllowed() {
@@ -147,8 +153,12 @@ func (s *ScheduleService) GetSchedule(ctx context.Context, entityType string, en
 	return result.(*ScheduleResult), nil
 }
 
+func (s *ScheduleService) upstreamHealthy() bool {
+	return s.health == nil || s.health.IsUpstreamHealthy()
+}
+
 func (s *ScheduleService) upstreamAllowed() bool {
-	if s.health != nil && !s.health.IsUpstreamHealthy() {
+	if !s.upstreamHealthy() {
 		return false
 	}
 	return s.breaker.allow()

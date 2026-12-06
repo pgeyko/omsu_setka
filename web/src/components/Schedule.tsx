@@ -12,12 +12,14 @@ export function StaleNotice({ days }: { days?: ScheduleDays }) {
       ? date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
       : null;
 
+  const message = days.upstreamDown
+    ? `Сервис ОмГУ недоступен. Показываем расписание${dayLabelText ? ` от ${dayLabelText}` : ' из кэша'}.`
+    : `Расписание обновляется. Показываем сохранённую версию${dayLabelText ? ` от ${dayLabelText}` : ''}.`;
+
   return (
     <div className="stale-notice" role="status">
       <AlertTriangle size={16} strokeWidth={1.7} aria-hidden />
-      <span>
-        Сервис ОмГУ недоступен. Показываем расписание{dayLabelText ? ` от ${dayLabelText}` : ' из кэша'}.
-      </span>
+      <span>{message}</span>
     </div>
   );
 }

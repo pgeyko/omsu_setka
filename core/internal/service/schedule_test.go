@@ -96,6 +96,9 @@ func TestGetScheduleServesStaleAndRefreshesInBackground(t *testing.T) {
 	if result.CachedAt.IsZero() {
 		t.Error("expected non-zero CachedAt for a stale response")
 	}
+	if result.UpstreamDown {
+		t.Error("did not expect UpstreamDown while the upstream is healthy")
+	}
 	if !strings.Contains(string(result.Data), "Старая физика") {
 		t.Error("expected the stale payload to be returned immediately")
 	}
@@ -143,6 +146,25 @@ func TestGetScheduleUsesFreshCacheWithoutUpstream(t *testing.T) {
 	}
 	if hits.Load() != 0 {
 		t.Errorf("expected no upstream requests, got %d", hits.Load())
+	}
+}
+
+func TestGetScheduleMarksStaleResponseWhenUpstreamIsDown(t *testing.T) {
+	svc, repo, _ := newTestService(t, "http://127.0.0.1:1", false)
+	ctx := context.Background()
+	if err := repo.PutSchedule(ctx, "group:15103", "group", 15103, cachedSchedule(t, "Старая физика"), "", -time.Minute); err != nil {
+		t.Fatalf("PutSchedule failed: %v", err)
+	}
+
+	result, err := svc.GetSchedule(ctx, "group", 15103)
+	if err != nil {
+		t.Fatalf("GetSchedule failed: %v", err)
+	}
+	if result.Source != SourceStale {
+		t.Fatalf("expected %s, got %s", SourceStale, result.Source)
+	}
+	if !result.UpstreamDown {
+		t.Error("expected UpstreamDown for a stale response during an outage")
 	}
 }
 

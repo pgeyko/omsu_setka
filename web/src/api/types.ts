@@ -3,6 +3,7 @@ export interface BFFResponse<T> {
   data: T;
   cached_at: string;
   source: string;
+  upstream_down?: boolean;
   week_start?: string;
   week_end?: string;
   has_prev: boolean;
@@ -29,6 +30,7 @@ export interface Auditory {
 export type ScheduleDays = Day[] & {
   source?: string;
   cachedAt?: string;
+  upstreamDown?: boolean;
 };
 
 export interface Lesson {

@@ -84,6 +84,7 @@ function withScheduleMeta(days: Day[], response: { data: BFFResponse<Day[]> }): 
   return Object.assign(days, {
     source: response.data.source,
     cachedAt: response.data.cached_at,
+    upstreamDown: Boolean(response.data.upstream_down),
   });
 }
 

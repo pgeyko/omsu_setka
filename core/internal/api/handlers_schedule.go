@@ -122,6 +122,7 @@ func (s *Server) handleGetSchedule(entityType string) fiber.Handler {
 				filteredResp := s.filterSchedule(fullSchedule, weekStartStr)
 				filteredResp.CachedAt = cachedAt
 				filteredResp.Source = result.Source
+				filteredResp.UpstreamDown = result.UpstreamDown
 				return c.JSON(filteredResp)
 			}
 		}
@@ -291,6 +292,7 @@ func (s *Server) handleGetScheduleDay(entityType string) fiber.Handler {
 		resp := s.filterScheduleDay(fullSchedule, weekStartStr, targetDate)
 		resp.CachedAt = result.CachedAt
 		resp.Source = result.Source
+		resp.UpstreamDown = result.UpstreamDown
 		return c.JSON(resp)
 	}
 }
