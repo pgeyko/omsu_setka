@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { AppLink } from '../components/AppLink';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import { DetailSheet } from '../components/DetailSheet';
-import { WeekGrid, WeekList } from '../components/Schedule';
+import { StaleNotice, WeekGrid, WeekList } from '../components/Schedule';
 import { useGroupName, useRecentChanges, useWeekSchedule } from '../api/queries';
 import { usePageMeta } from '../lib/usePageMeta';
 import { usePreferences } from '../store/preferences';
@@ -127,6 +127,7 @@ export function WeekPage({ groupId }: { groupId: number }) {
             </button>
           </div>
         </div>
+        <StaleNotice days={week.data} />
         <div className="week-view" key={`${weekStart}-${subgroup}`}>
           <WeekList
             days={days}
@@ -177,6 +178,7 @@ export function WeekPage({ groupId }: { groupId: number }) {
           <span className="desk-updated"><i className="dot" />обновлено недавно</span>
         </div>
       </header>
+      <StaleNotice days={week.data} />
       <div className="desk-body week-view" key={`${weekStart}-${subgroup}`}>
         <div className="week-wrap">
           <WeekGrid

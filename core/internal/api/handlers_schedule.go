@@ -7,6 +7,7 @@ import (
 	"omsu_mirror/internal/apperrors"
 	"omsu_mirror/internal/diff"
 	"omsu_mirror/internal/models"
+	"omsu_mirror/internal/service"
 	"omsu_mirror/internal/storage"
 	"sort"
 	"strconv"
@@ -52,6 +53,21 @@ func _() {}
 // @Router /schedule/auditory/{id} [get]
 func _() {}
 
+func setScheduleCacheHeaders(c *fiber.Ctx, result *service.ScheduleResult) {
+	c.Set("X-Cache-Status", result.Source)
+	if result.Source != service.SourceStale {
+		return
+	}
+	c.Set("Warning", `110 - "Response is Stale"`)
+	if !result.CachedAt.IsZero() {
+		age := int(time.Since(result.CachedAt).Seconds())
+		if age < 0 {
+			age = 0
+		}
+		c.Set("X-Cache-Age", strconv.Itoa(age))
+	}
+}
+
 func (s *Server) handleGetSchedule(entityType string) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		id, err := strconv.Atoi(c.Params("id"))
@@ -66,7 +82,7 @@ func (s *Server) handleGetSchedule(entityType string) fiber.Handler {
 			return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": apperrors.ErrUpstreamUnavailable.Error()})
 		}
 
-		c.Set("X-Cache-Status", result.Source)
+		setScheduleCacheHeaders(c, result)
 
 		if weekStartStr != "" {
 			key := fmt.Sprintf("%s:%d", entityType, id)
@@ -91,7 +107,10 @@ func (s *Server) handleGetSchedule(entityType string) fiber.Handler {
 				}
 				if err := json.Unmarshal(result.Data, &cached); err == nil {
 					cachedAt = cached.CachedAt
-					if err := json.Unmarshal(cached.Data, &fullSchedule); err == nil {
+					if err := json.Unmarshal(cached.Data, &fullSchedule); err == nil && result.Source != service.SourceStale {
+						// Do not promote a stale fallback to the typed cache: a
+						// successful background refresh must become visible
+						// immediately.
 						s.MemoryCache.SetTyped(key, struct {
 							Days     []models.Day
 							CachedAt time.Time
@@ -102,7 +121,7 @@ func (s *Server) handleGetSchedule(entityType string) fiber.Handler {
 			if fullSchedule != nil {
 				filteredResp := s.filterSchedule(fullSchedule, weekStartStr)
 				filteredResp.CachedAt = cachedAt
-				filteredResp.Source = "cache"
+				filteredResp.Source = result.Source
 				return c.JSON(filteredResp)
 			}
 		}
@@ -243,7 +262,7 @@ func (s *Server) handleGetScheduleDay(entityType string) fiber.Handler {
 			return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": apperrors.ErrUpstreamUnavailable.Error()})
 		}
 
-		c.Set("X-Cache-Status", result.Source)
+		setScheduleCacheHeaders(c, result)
 
 		key := fmt.Sprintf("%s:%d", entityType, id)
 		var fullSchedule []models.Day
@@ -264,7 +283,9 @@ func (s *Server) handleGetScheduleDay(entityType string) fiber.Handler {
 			if err := json.Unmarshal(wrapper.Data, &fullSchedule); err != nil {
 				return c.Send(result.Data)
 			}
-			s.MemoryCache.SetTyped(key, fullSchedule)
+			if result.Source != service.SourceStale {
+				s.MemoryCache.SetTyped(key, fullSchedule)
+			}
 		}
 
 		resp := s.filterScheduleDay(fullSchedule, weekStartStr, targetDate)

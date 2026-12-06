@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"omsu_mirror/internal/models"
 	"time"
 
@@ -33,6 +34,8 @@ func (s *Syncer) SyncDictionaries(ctx context.Context) error {
 	tutors, _ := s.dictRepo.GetAllTutors(ctx)
 
 	hasChanges := false
+	succeeded := 0
+	var firstErr error
 
 	if errGroups == nil && len(upGroups) > 0 {
 		groups = upGroups
@@ -41,8 +44,10 @@ func (s *Syncer) SyncDictionaries(ctx context.Context) error {
 		}
 		_ = s.cacheCollection("groups", groups)
 		hasChanges = true
+		succeeded++
 	} else if errGroups != nil {
-		s.recordFailure(ctx, "sync_groups", errGroups)
+		log.Warn().Err(errGroups).Msg("Failed to sync group dictionary")
+		firstErr = errGroups
 	}
 
 	if errAuds == nil && len(upAuds) > 0 {
@@ -53,8 +58,12 @@ func (s *Syncer) SyncDictionaries(ctx context.Context) error {
 		_ = s.cacheCollection("auditories", auds)
 		log.Info().Msgf("Successfully synced %d auditories", len(auds))
 		hasChanges = true
+		succeeded++
 	} else if errAuds != nil {
-		s.recordFailure(ctx, "sync_auditories", errAuds)
+		log.Warn().Err(errAuds).Msg("Failed to sync auditory dictionary")
+		if firstErr == nil {
+			firstErr = errAuds
+		}
 	}
 
 	if errTutors == nil && len(upTutors) > 0 {
@@ -64,8 +73,12 @@ func (s *Syncer) SyncDictionaries(ctx context.Context) error {
 		}
 		_ = s.cacheCollection("tutors", tutors)
 		hasChanges = true
+		succeeded++
 	} else if errTutors != nil {
-		s.recordFailure(ctx, "sync_tutors", errTutors)
+		log.Warn().Err(errTutors).Msg("Failed to sync tutor dictionary")
+		if firstErr == nil {
+			firstErr = errTutors
+		}
 	}
 
 	if hasChanges || len(groups)+len(tutors)+len(auds) > 0 {
@@ -77,7 +90,17 @@ func (s *Syncer) SyncDictionaries(ctx context.Context) error {
 		log.Warn().Err(err).Msg("Failed to update sync metadata")
 	}
 
-	s.recordSuccess(ctx, "dict_sync")
+	// Fallback data from SQLite keeps the service working, but it must not be
+	// reported as a successful upstream probe: health drives the stale-serving
+	// and circuit-breaker logic.
+	if succeeded == 0 {
+		if firstErr == nil {
+			firstErr = errors.New("upstream returned no dictionary data")
+		}
+		s.recordFailure(ctx, "dict_sync", firstErr)
+	} else {
+		s.recordSuccess(ctx, "dict_sync")
+	}
 	return nil
 }
 

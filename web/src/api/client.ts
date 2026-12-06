@@ -7,6 +7,7 @@ import type {
   GroupedSearchResult,
   HealthStatus,
   ScheduleChange,
+  ScheduleDays,
   SearchResult,
   Subscription,
   Auditory,
@@ -76,25 +77,36 @@ export async function fetchGroupSubgroups(id: number): Promise<string[]> {
   return unwrap(await readClient.get<BFFResponse<string[]>>(`/schedule/group/${id}/subgroups`));
 }
 
+// Schedule responses carry their cache metadata on the array itself, so the
+// existing Day[] consumers keep working while views can tell a stale fallback
+// from live data.
+function withScheduleMeta(days: Day[], response: { data: BFFResponse<Day[]> }): ScheduleDays {
+  return Object.assign(days, {
+    source: response.data.source,
+    cachedAt: response.data.cached_at,
+  });
+}
+
 export async function fetchWeek(
   type: 'group' | 'tutor' | 'auditory',
   id: number,
   weekStart: string,
-): Promise<Day[]> {
+): Promise<ScheduleDays> {
   const response = await readClient.get<BFFResponse<Day[]>>(`/schedule/${type}/${id}`, {
     params: { week_start: weekStart },
   });
-  return unwrap(response);
+  return withScheduleMeta(unwrap(response), response);
 }
 
 export async function fetchScheduleDay(
   type: 'group' | 'tutor' | 'auditory',
   id: number,
   date: string,
-): Promise<Day[]> {
-  return unwrap(
-    await readClient.get<BFFResponse<Day[]>>(`/schedule/${type}/${id}/day`, { params: { date } }),
-  );
+): Promise<ScheduleDays> {
+  const response = await readClient.get<BFFResponse<Day[]>>(`/schedule/${type}/${id}/day`, {
+    params: { date },
+  });
+  return withScheduleMeta(unwrap(response), response);
 }
 
 export interface ChangesParams {

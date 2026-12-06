@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import App, { queryClient } from './App';
 import { renderRoute, resetPreferences } from './test/utils';
@@ -33,6 +33,8 @@ vi.mock('./lib/firebase', () => ({
 
 describe('App routing', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-18T10:00:00'));
     resetPreferences();
     queryClient.clear();
     api.fetchGroups.mockResolvedValue([{ id: 472, name: 'ЮСС-003-О-02', real_group_id: 12246 }]);
@@ -48,6 +50,10 @@ describe('App routing', () => {
       last_sync: { dictionaries: '', schedules: '' },
       cache: { hits: 0, misses: 0, item_count: 0 },
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('redirects the root to search when no group is saved', async () => {

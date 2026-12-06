@@ -22,7 +22,7 @@ func mapTestServer(t *testing.T) *Server {
 		t.Fatal(err)
 	}
 	if err := s.RoomOccupancyRepo.ReplaceBuildingDays(ctx, "4", []storage.RoomOccupancy{
-		{Building: "4", Day: "2026-11-21", RoomID: 1467, RoomName: "4-313", Floor: 3, BusyTimes: []int{3}},
+		{Building: "4", Day: todayOmsk(), RoomID: 1467, RoomName: "4-313", Floor: 3, BusyTimes: []int{3}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func mapTestServer(t *testing.T) *Server {
 func TestAuditoryMap(t *testing.T) {
 	t.Parallel()
 	s := mapTestServer(t)
-	req := httptest.NewRequest("GET", "/api/v1/auditories/map?building=4&date=2026-11-21", nil)
+	req := httptest.NewRequest("GET", "/api/v1/auditories/map?building=4&date="+todayOmsk(), nil)
 	resp, err := s.App.Test(req)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestAuditoryMap(t *testing.T) {
 func TestFreeAuditories(t *testing.T) {
 	t.Parallel()
 	s := mapTestServer(t)
-	req := httptest.NewRequest("GET", "/api/v1/auditories/free?building=4&date=2026-11-21&pair=3", nil)
+	req := httptest.NewRequest("GET", "/api/v1/auditories/free?building=4&date="+todayOmsk()+"&pair=3", nil)
 	resp, err := s.App.Test(req)
 	if err != nil {
 		t.Fatal(err)

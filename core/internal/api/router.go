@@ -76,7 +76,7 @@ func NewServer(cfg *config.Config, deps *ServerDeps) *Server {
 	app.Use(etag.New())
 	app.Use(LoggerMiddleware())
 
-	schedService := service.NewScheduleService(cfg, deps.MemoryCache, deps.ScheduleRepo, deps.Client)
+	schedService := service.NewScheduleService(cfg, deps.MemoryCache, deps.ScheduleRepo, deps.Client, deps.Syncer)
 
 	s := &Server{
 		App:                app,

@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"time"
 
 	"github.com/rs/zerolog/log"
@@ -135,8 +136,33 @@ func (r *ScheduleRepo) GetActiveScheduleKeys(ctx context.Context, threshold time
 	return keys, nil
 }
 
-func (r *ScheduleRepo) CleanExpired(ctx context.Context) (int64, error) {
-	res, err := r.db.DB.ExecContext(ctx, "DELETE FROM schedule_cache WHERE expires_at < ?", time.Now())
+// CleanOlderThan evicts schedule entries fetched before cutoff.
+//
+// Retention is deliberately decoupled from freshness (expires_at): an expired
+// entry is still the best data we have when the upstream is unavailable, so it
+// must stay readable as a stale fallback. Keys protected by an active
+// subscription or listed in keepKeys (for example, groups with enabled
+// webhooks) are never evicted.
+func (r *ScheduleRepo) CleanOlderThan(ctx context.Context, cutoff time.Time, keepKeys []string) (int64, error) {
+	query := `DELETE FROM schedule_cache
+		WHERE fetched_at < ?
+		  AND NOT EXISTS (
+			SELECT 1 FROM user_subscriptions us
+			WHERE us.entity_type = schedule_cache.entity_type
+			  AND us.entity_id = schedule_cache.entity_id
+		  )`
+	args := []interface{}{cutoff}
+
+	if len(keepKeys) > 0 {
+		placeholders := make([]string, len(keepKeys))
+		for i, key := range keepKeys {
+			placeholders[i] = "?"
+			args = append(args, key)
+		}
+		query += " AND cache_key NOT IN (" + strings.Join(placeholders, ", ") + ")"
+	}
+
+	res, err := r.db.DB.ExecContext(ctx, query, args...)
 	if err != nil {
 		return 0, err
 	}

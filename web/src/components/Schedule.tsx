@@ -1,6 +1,26 @@
 import type { Slot, SlotEntry } from '../lib/schedule';
+import type { ScheduleDays } from '../api/types';
 import { slotsOf as slotsFor, subgroupLabel, lessonCountLabel, TIME_SLOTS as TIME, todayISO, shortDay, weekdayFull } from '../lib/schedule';
-import { ChevronRight } from 'lucide-react';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
+
+export function StaleNotice({ days }: { days?: ScheduleDays }) {
+  if (!days || days.source !== 'STALE') return null;
+
+  const date = days.cachedAt ? new Date(days.cachedAt) : null;
+  const dayLabelText =
+    date && !Number.isNaN(date.getTime())
+      ? date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
+      : null;
+
+  return (
+    <div className="stale-notice" role="status">
+      <AlertTriangle size={16} strokeWidth={1.7} aria-hidden />
+      <span>
+        Сервис ОмГУ недоступен. Показываем расписание{dayLabelText ? ` от ${dayLabelText}` : ' из кэша'}.
+      </span>
+    </div>
+  );
+}
 
 export function DayStrip({
   days,

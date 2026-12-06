@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { DayStrip, NowBand, SlotRow } from '../components/Schedule';
+import { DayStrip, NowBand, SlotRow, StaleNotice } from '../components/Schedule';
 import { DetailSheet } from '../components/DetailSheet';
 import { useGroupName, useRecentChanges, useWeekSchedule } from '../api/queries';
 import { usePageMeta } from '../lib/usePageMeta';
@@ -175,6 +175,7 @@ export function TodayPage({ groupId }: { groupId: number }) {
   return (
     <>
       <DayStrip days={days} selected={selected} onSelect={selectDay} />
+      <StaleNotice days={activeWeek.data} />
       <div className="day-view" key={`${selected}-${subgroup}`}>
       {autoTarget ? (
         <div className="next-day-note" role="status">

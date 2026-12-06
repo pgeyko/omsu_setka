@@ -55,6 +55,18 @@ describe('WeekPage', () => {
     expect(screen.getByText(/Неделя начинается с понедельника/)).toBeInTheDocument();
   });
 
+  it('explains when the schedule comes from the stale cache', async () => {
+    api.fetchWeek.mockResolvedValueOnce(
+      Object.assign(sampleWeek(), { source: 'STALE', cachedAt: '2026-12-04T10:16:56Z' }),
+    );
+    renderRoute(<WeekPage groupId={472} />, {
+      route: '/g/472/week?week_start=2026-11-16',
+      width: 390,
+    });
+    expect(await screen.findByText(/Сервис ОмГУ недоступен/)).toBeInTheDocument();
+    expect(screen.getByText(/4 декабря/)).toBeInTheDocument();
+  });
+
   it('moves to the next week and refetches it', async () => {
     renderRoute(<WeekPage groupId={472} />, {
       route: '/g/472/week?week_start=2026-11-16',

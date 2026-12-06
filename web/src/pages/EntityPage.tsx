@@ -6,6 +6,7 @@ import { useEntityInfo, useRecentChanges, useWeekSchedule } from '../api/queries
 import { usePreferences } from '../store/preferences';
 import { useIsDesktop } from '../lib/useMediaQuery';
 import { DetailSheet } from '../components/DetailSheet';
+import { StaleNotice } from '../components/Schedule';
 import {
   lessonCountLabel,
   lessonDate,
@@ -104,6 +105,7 @@ export function EntityPage({ type, id }: { type: 'tutor' | 'auditory'; id: numbe
           </AppLink>
         ) : null}
       </div>
+      <StaleNotice days={week.data} />
       <div className="week-head entity-week-head">
         <h2 className="week-range">{weekRangeLabel(weekStart)}</h2>
         <div className="week-arrows">

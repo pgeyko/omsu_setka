@@ -26,6 +26,11 @@ export interface Auditory {
   building: string;
 }
 
+export type ScheduleDays = Day[] & {
+  source?: string;
+  cachedAt?: string;
+};
+
 export interface Lesson {
   id: number;
   lesson_id?: number;

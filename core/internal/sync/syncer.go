@@ -2,6 +2,7 @@ package sync
 
 import (
 	"context"
+	"fmt"
 	"omsu_mirror/internal/cache"
 	"omsu_mirror/internal/config"
 	"omsu_mirror/internal/notifications"
@@ -118,6 +119,50 @@ func (s *Syncer) GetUpstreamStatus() UpstreamStatus {
 		ConsecutiveFailures: s.status.ConsecutiveFailures,
 		TotalFailures:       s.status.TotalFailures,
 	}
+}
+
+// IsUpstreamHealthy reports whether the most recent upstream probe succeeded.
+// It implements service.UpstreamHealth.
+func (s *Syncer) IsUpstreamHealthy() bool {
+	s.status.mu.RLock()
+	defer s.status.mu.RUnlock()
+	return s.status.IsHealthy
+}
+
+// protectedScheduleKeys returns keys that must survive cache retention:
+// schedules with an active subscription or referenced by an enabled webhook.
+func (s *Syncer) protectedScheduleKeys(ctx context.Context) []string {
+	set := make(map[string]struct{})
+
+	if s.subscriptionRepo != nil {
+		if keys, err := s.subscriptionRepo.GetScheduleKeys(ctx); err == nil {
+			for _, key := range keys {
+				set[key] = struct{}{}
+			}
+		} else {
+			log.Warn().Err(err).Msg("Failed to load subscribed schedule keys for retention")
+		}
+	}
+
+	if s.webhookRepo != nil {
+		if subscribers, err := s.webhookRepo.GetEnabled(ctx); err == nil {
+			for _, sub := range subscribers {
+				for _, groupID := range sub.GroupIDs {
+					if groupID > 0 {
+						set[fmt.Sprintf("group:%d", groupID)] = struct{}{}
+					}
+				}
+			}
+		} else {
+			log.Warn().Err(err).Msg("Failed to load webhook schedule keys for retention")
+		}
+	}
+
+	keys := make([]string, 0, len(set))
+	for key := range set {
+		keys = append(keys, key)
+	}
+	return keys
 }
 
 func (s *Syncer) recordSuccess(ctx context.Context, contextMsg string) {
@@ -278,10 +323,15 @@ func (s *Syncer) Run(ctx context.Context) {
 				default:
 				}
 				log.Info().Msg("Running periodic cleanup tasks...")
-				if n, err := s.scheduleRepo.CleanExpired(ctx); err != nil {
-					log.Error().Err(err).Msg("Failed to clean expired schedules")
+				retention := s.cfg.CacheScheduleRetention
+				if retention <= 0 {
+					retention = 720 * time.Hour
+				}
+				cutoff := time.Now().Add(-retention)
+				if n, err := s.scheduleRepo.CleanOlderThan(ctx, cutoff, s.protectedScheduleKeys(ctx)); err != nil {
+					log.Error().Err(err).Msg("Failed to clean old schedules")
 				} else if n > 0 {
-					log.Info().Msgf("Cleaned %d expired schedule entries", n)
+					log.Info().Msgf("Cleaned %d schedule entries older than %s", n, retention)
 				}
 
 				if n, err := s.incidentRepo.CleanOld(ctx, 500); err != nil {

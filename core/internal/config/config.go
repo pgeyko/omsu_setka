@@ -33,12 +33,13 @@ type Config struct {
 	MapRetentionDays     int           `env:"MAP_RETENTION_DAYS" envDefault:"14"`
 
 	// Cache
-	CacheScheduleTTL     time.Duration `env:"CACHE_SCHEDULE_TTL" envDefault:"15m"`
-	CacheDictTTL         time.Duration `env:"CACHE_DICT_TTL" envDefault:"12h"`
-	CacheActiveThreshold time.Duration `env:"CACHE_ACTIVE_THRESHOLD" envDefault:"24h"`
-	ChangeRetentionDays  int           `env:"CHANGE_RETENTION_DAYS" envDefault:"90"`
-	OutboxMaxAttempts    int           `env:"OUTBOX_MAX_ATTEMPTS" envDefault:"5"`
-	OutboxRetentionDays  int           `env:"OUTBOX_RETENTION_DAYS" envDefault:"30"`
+	CacheScheduleTTL       time.Duration `env:"CACHE_SCHEDULE_TTL" envDefault:"15m"`
+	CacheScheduleRetention time.Duration `env:"CACHE_SCHEDULE_RETENTION" envDefault:"720h"`
+	CacheDictTTL           time.Duration `env:"CACHE_DICT_TTL" envDefault:"12h"`
+	CacheActiveThreshold   time.Duration `env:"CACHE_ACTIVE_THRESHOLD" envDefault:"24h"`
+	ChangeRetentionDays    int           `env:"CHANGE_RETENTION_DAYS" envDefault:"90"`
+	OutboxMaxAttempts      int           `env:"OUTBOX_MAX_ATTEMPTS" envDefault:"5"`
+	OutboxRetentionDays    int           `env:"OUTBOX_RETENTION_DAYS" envDefault:"30"`
 
 	// SQLite
 	SQLitePath        string `env:"SQLITE_PATH" envDefault:"./data/mirror.db"`
